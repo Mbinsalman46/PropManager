@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PropManager — Property Dashboard</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg-primary: #ffffff;
+  --bg-secondary: #f5f5f3;
+  --bg-tertiary: #efefec;
+  --text-primary: #1a1a18;
+  --text-secondary: #6b6b67;
+  --border: rgba(0,0,0,0.1);
+  --border-md: rgba(0,0,0,0.18);
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --accent: #185FA5;
+  --accent-dark: #0C447C;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg-primary: #1e1e1c;
+    --bg-secondary: #2a2a28;
+    --bg-tertiary: #141412;
+    --text-primary: #f0efe8;
+    --text-secondary: #9a9a94;
+    --border: rgba(255,255,255,0.1);
+    --border-md: rgba(255,255,255,0.18);
+  }
+}
+body { font-family: var(--font); background: var(--bg-tertiary); color: var(--text-primary); height: 100vh; overflow: hidden; }
+.app { display: flex; height: 100vh; }
+.sidebar { width: 220px; background: var(--bg-primary); border-right: 0.5px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; }
+.logo { padding: 20px 16px 14px; font-size: 15px; font-weight: 600; color: var(--text-primary); border-bottom: 0.5px solid var(--border); }
+.logo span { font-size: 11px; font-weight: 400; color: var(--text-secondary); display: block; margin-top: 2px; }
+.nav { padding: 8px 0; flex: 1; }
+.nav-item { display: flex; align-items: center; gap: 10px; padding: 9px 16px; font-size: 13px; color: var(--text-secondary); cursor: pointer; border-left: 2px solid transparent; transition: background 0.1s; }
+.nav-item:hover { background: var(--bg-secondary); color: var(--text-primary); }
+.nav-item.active { color: var(--text-primary); background: var(--bg-secondary); border-left-color: var(--accent); font-weight: 500; }
+.nav-icon { width: 16px; height: 16px; flex-shrink: 0; }
+.main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+.topbar { background: var(--bg-primary); border-bottom: 0.5px solid var(--border); padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; }
+.topbar h1 { font-size: 16px; font-weight: 500; }
+.btn { background: transparent; border: 0.5px solid var(--border-md); border-radius: var(--radius-md); padding: 7px 14px; font-size: 13px; cursor: pointer; color: var(--text-primary); font-family: var(--font); transition: background 0.1s; }
+.btn:hover { background: var(--bg-secondary); }
+.btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn-primary:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
+.btn-danger { background: transparent; border-color: #A32D2D; color: #A32D2D; }
+.btn-danger:hover { background: #FCEBEB; }
+.btn-row { display: flex; gap: 8px; }
+.content { flex: 1; overflow-y: auto; padding: 24px; }
+.page { display: none; }
+.page.active { display: block; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; margin-bottom: 24px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 16px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
+.metric { background: var(--bg-secondary); border-radius: var(--radius-md); padding: 14px 16px; }
+.metric-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.metric-val { font-size: 22px; font-weight: 500; }
+.metric-sub { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+.card { background: var(--bg-primary); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 16px 20px; margin-bottom: 16px; }
+.card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.card-title { font-size: 14px; font-weight: 500; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; padding: 8px 10px; font-weight: 500; color: var(--text-secondary); border-bottom: 0.5px solid var(--border); font-size: 12px; }
+td { padding: 10px; border-bottom: 0.5px solid var(--border); vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: var(--bg-secondary); }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 500; }
+.badge-green { background: #EAF3DE; color: #3B6D11; }
+.badge-red { background: #FCEBEB; color: #A32D2D; }
+.badge-amber { background: #FAEEDA; color: #854F0B; }
+.badge-blue { background: #E6F1FB; color: #185FA5; }
+.alert-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 0.5px solid var(--border); }
+.alert-row:last-child { border-bottom: none; }
+.alert-icon { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 12px; font-weight: 600; }
+.modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 100; align-items: center; justify-content: center; }
+.modal-bg.open { display: flex; }
+.modal { background: var(--bg-primary); border-radius: var(--radius-lg); border: 0.5px solid var(--border); padding: 24px; width: 520px; max-width: 95vw; max-height: 88vh; overflow-y: auto; }
+.modal h2 { font-size: 15px; font-weight: 500; margin-bottom: 18px; }
+.form-row { margin-bottom: 14px; }
+.form-row label { display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.form-row input, .form-row select, .form-row textarea { width: 100%; border-radius: var(--radius-md); border: 0.5px solid var(--border-md); padding: 8px 10px; font-size: 13px; background: var(--bg-primary); color: var(--text-primary); font-family: var(--font); }
+.form-row input:focus, .form-row select:focus, .form-row textarea:focus { outline: none; border-color: var(--accent); }
+.form-row textarea { min-height: 70px; resize: vertical; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.modal-footer { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; padding-top: 14px; border-top: 0.5px solid var(--border); }
+.building-card { background: var(--bg-primary); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 16px; }
+.occ-bar-wrap { background: var(--bg-secondary); border-radius: 99px; height: 6px; margin-bottom: 8px; overflow: hidden; }
+.occ-bar { height: 100%; border-radius: 99px; background: var(--accent); }
+.unit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px,1fr)); gap: 6px; margin-top: 12px; }
+.unit-box { border-radius: 6px; padding: 6px 4px; text-align: center; font-size: 11px; font-weight: 500; cursor: default; }
+.unit-occupied { background: #E6F1FB; color: #185FA5; border: 0.5px solid #B5D4F4; }
+.unit-vacant { background: #EAF3DE; color: #3B6D11; border: 0.5px solid #C0DD97; }
+.unit-maintenance { background: #FAEEDA; color: #854F0B; border: 0.5px solid #FAC775; }
+.pill-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.pill { padding: 4px 12px; border-radius: 99px; font-size: 12px; cursor: pointer; border: 0.5px solid var(--border); color: var(--text-secondary); background: var(--bg-primary); }
+.pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.search-wrap { position: relative; margin-bottom: 16px; }
+.search-wrap input { width: 100%; padding: 9px 12px 9px 34px; font-size: 13px; border-radius: var(--radius-md); border: 0.5px solid var(--border-md); background: var(--bg-primary); color: var(--text-primary); font-family: var(--font); }
+.search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-secondary); font-size: 15px; }
+.initials { width: 32px; height: 32px; border-radius: 50%; background: #E6F1FB; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: #185FA5; flex-shrink: 0; }
+.tenant-name-cell { display: flex; align-items: center; gap: 8px; }
+.note-item { padding: 10px 12px; background: var(--bg-secondary); border-radius: var(--radius-md); margin-bottom: 8px; font-size: 13px; }
+.history-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 0.5px solid var(--border); font-size: 13px; }
+.history-row:last-child { border-bottom: none; }
+.empty { text-align: center; color: var(--text-secondary); padding: 28px; font-size: 13px; }
+@media (max-width: 700px) {
+  .sidebar { display: none; }
+  .grid-4 { grid-template-columns: 1fr 1fr; }
+  .grid-3, .grid-2 { grid-template-columns: 1fr; }
+  .form-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="sidebar">
+    <div class="logo">PropManager<span>3 Buildings</span></div>
+    <nav class="nav">
+      <div class="nav-item active" onclick="navigate('dashboard',this)">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/><rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>
+        Dashboard
+      </div>
+      <div class="nav-item" onclick="navigate('buildings',this)">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="4" width="14" height="11" rx="1"/><path d="M5 15V9h6v6"/><path d="M1 4l7-3 7 3"/></svg>
+        Buildings
+      </div>
+      <div class="nav-item" onclick="navigate('tenants',this)">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="5" r="3"/><path d="M1 15c0-3.3 3.1-6 7-6s7 2.7 7 6"/></svg>
+        Tenants
+      </div>
+      <div class="nav-item" onclick="navigate('payments',this)">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="3" width="14" height="10" rx="1.5"/><path d="M1 7h14"/><circle cx="5" cy="11" r="1" fill="currentColor" stroke="none"/></svg>
+        Payments
+      </div>
+      <div class="nav-item" onclick="navigate('maintenance',this)">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2l-1.5 1.5L9 2 6 5l1.5 1.5L3 11a1.5 1.5 0 002 2l4.5-4.5L11 10l3-3-1-1.5L14 4l-2-2z"/></svg>
+        Maintenance
+      </div>
+      <div class="nav-item" onclick="navigate('alerts',this)">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 1a5 5 0 015 5c0 3 1.5 4 1.5 5H1.5c0-1 1.5-2 1.5-5a5 5 0 015-5z"/><path d="M6.5 13.5a1.5 1.5 0 003 0"/></svg>
+        Alerts
+      </div>
+    </nav>
+  </div>
+
+  <div class="main">
+    <div class="topbar">
+      <h1 id="page-title">Dashboard</h1>
+      <div class="btn-row">
+        <button class="btn" onclick="exportCSV()">↓ Export CSV</button>
+        <button class="btn btn-primary" id="add-btn" style="display:none" onclick="openAdd()">+ Add Tenant</button>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- DASHBOARD -->
+      <div class="page active" id="page-dashboard">
+        <div class="grid-4">
+          <div class="metric"><div class="metric-label">Total units</div><div class="metric-val" id="m-total">0</div></div>
+          <div class="metric"><div class="metric-label">Occupied</div><div class="metric-val" id="m-occ">0</div><div class="metric-sub" id="m-occ-pct"></div></div>
+          <div class="metric"><div class="metric-label">Vacant</div><div class="metric-val" id="m-vac">0</div></div>
+          <div class="metric"><div class="metric-label">Monthly revenue</div><div class="metric-val" id="m-rev">BD 0</div></div>
+        </div>
+        <div class="grid-2">
+          <div class="card"><div class="card-header"><span class="card-title">Expiring leases (60 days)</span></div><div id="dash-expiring"></div></div>
+          <div class="card"><div class="card-header"><span class="card-title">Overdue payments</span></div><div id="dash-overdue"></div></div>
+        </div>
+        <div class="card"><div class="card-header"><span class="card-title">Buildings at a glance</span></div><div class="grid-3" id="dash-buildings"></div></div>
+      </div>
+
+      <!-- BUILDINGS -->
+      <div class="page" id="page-buildings">
+        <div class="grid-3" id="buildings-grid"></div>
+      </div>
+
+      <!-- TENANTS -->
+      <div class="page" id="page-tenants">
+        <div class="search-wrap"><span class="search-icon">&#9906;</span><input type="text" id="tenant-search" placeholder="Search by name, unit, building..." oninput="renderTenants()"></div>
+        <div class="pill-row" id="building-pills"></div>
+        <div class="card" style="padding:0;overflow:hidden;">
+          <table><thead><tr><th>Tenant</th><th>Building</th><th>Unit</th><th>Rent (BD)</th><th>Lease end</th><th>Status</th><th>Actions</th></tr></thead><tbody id="tenant-body"></tbody></table>
+        </div>
+      </div>
+
+      <!-- PAYMENTS -->
+      <div class="page" id="page-payments">
+        <div class="card" style="padding:0;overflow:hidden;">
+          <table><thead><tr><th>Tenant</th><th>Building / Unit</th><th>Amount (BD)</th><th>Due date</th><th>Paid date</th><th>Status</th><th>Action</th></tr></thead><tbody id="payment-body"></tbody></table>
+        </div>
+      </div>
+
+      <!-- MAINTENANCE -->
+      <div class="page" id="page-maintenance">
+        <div style="margin-bottom:16px;"><button class="btn btn-primary" onclick="openMaintModal()">+ Log maintenance</button></div>
+        <div class="card" style="padding:0;overflow:hidden;">
+          <table><thead><tr><th>Building / Unit</th><th>Issue</th><th>Date</th><th>Cost (BD)</th><th>Status</th><th>Notes</th></tr></thead><tbody id="maint-body"></tbody></table>
+        </div>
+      </div>
+
+      <!-- ALERTS -->
+      <div class="page" id="page-alerts">
+        <div class="card"><div class="card-header"><span class="card-title">Lease expiry alerts</span></div><div id="alert-leases"></div></div>
+        <div class="card"><div class="card-header"><span class="card-title">Payment alerts</span></div><div id="alert-payments"></div></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ADD/EDIT TENANT MODAL -->
+<div class="modal-bg" id="tenant-modal">
+  <div class="modal">
+    <h2 id="modal-title">Add tenant</h2>
+    <div class="form-grid">
+      <div class="form-row"><label>Full name</label><input id="f-name" type="text" placeholder="e.g. Ahmed Al-Mansoori"></div>
+      <div class="form-row"><label>Phone</label><input id="f-phone" type="text" placeholder="+973 XXXX XXXX"></div>
+      <div class="form-row"><label>Email</label><input id="f-email" type="email" placeholder="email@example.com"></div>
+      <div class="form-row"><label>Building</label><select id="f-building"></select></div>
+      <div class="form-row"><label>Unit number</label><input id="f-unit" type="text" placeholder="e.g. 101"></div>
+      <div class="form-row"><label>Monthly rent (BD)</label><input id="f-rent" type="number" placeholder="0"></div>
+      <div class="form-row"><label>Lease start</label><input id="f-start" type="date"></div>
+      <div class="form-row"><label>Lease end</label><input id="f-end" type="date"></div>
+    </div>
+    <div class="form-row"><label>Notes</label><textarea id="f-notes" placeholder="Any notes about this tenant..."></textarea></div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('tenant-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveTenant()">Save tenant</button>
+    </div>
+  </div>
+</div>
+
+<!-- MAINTENANCE MODAL -->
+<div class="modal-bg" id="maint-modal">
+  <div class="modal">
+    <h2>Log maintenance</h2>
+    <div class="form-grid">
+      <div class="form-row"><label>Building</label><select id="m-building"></select></div>
+      <div class="form-row"><label>Unit</label><input id="m-unit" type="text" placeholder="e.g. 202 or Common area"></div>
+      <div class="form-row"><label>Issue description</label><input id="m-issue" type="text" placeholder="e.g. A/C repair"></div>
+      <div class="form-row"><label>Date</label><input id="m-date" type="date"></div>
+      <div class="form-row"><label>Cost (BD)</label><input id="m-cost" type="number" placeholder="0"></div>
+      <div class="form-row"><label>Status</label><select id="m-status"><option>Pending</option><option>In progress</option><option>Done</option></select></div>
+    </div>
+    <div class="form-row"><label>Notes</label><textarea id="m-notes" placeholder="Additional details..."></textarea></div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('maint-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveMaint()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- TENANT DETAIL MODAL -->
+<div class="modal-bg" id="detail-modal">
+  <div class="modal" style="width:560px;">
+    <div id="detail-content"></div>
+    <div class="modal-footer">
+      <button class="btn btn-danger" id="detail-delete-btn">Delete tenant</button>
+      <button class="btn" onclick="closeModal('detail-modal')">Close</button>
+      <button class="btn btn-primary" id="detail-edit-btn">Edit</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const BUILDINGS = [
+  { id:1, name:'Al-Noor Tower', address:'Road 12, Block 305, Manama', units:12 },
+  { id:2, name:'Sunset Residence', address:'Road 4, Block 210, Muharraq', units:10 },
+  { id:3, name:'Al-Waha Complex', address:'Road 7, Block 412, Riffa', units:8 },
+];
+
+const STORAGE_KEY = 'propmanager_data';
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch(e) {}
+  return {
+    tenants: [
+      { id:1, name:'Ahmed Al-Mansoori', phone:'+973 3311 2200', email:'ahmed@email.com', buildingId:1, unit:'101', rent:350, leaseStart:'2024-01-01', leaseEnd:'2025-12-31', notes:'Long-term tenant', payments:[{amount:350,due:'2025-03-01',paid:'2025-03-02'},{amount:350,due:'2025-04-01',paid:null}] },
+      { id:2, name:'Fatima Khalid', phone:'+973 3922 1100', email:'fatima@email.com', buildingId:1, unit:'102', rent:400, leaseStart:'2024-06-01', leaseEnd:'2025-05-31', notes:'', payments:[{amount:400,due:'2025-03-01',paid:'2025-03-01'},{amount:400,due:'2025-04-01',paid:null}] },
+      { id:3, name:'Mohammed Hassan', phone:'+973 3644 7788', email:'mhassan@email.com', buildingId:2, unit:'201', rent:500, leaseStart:'2023-09-01', leaseEnd:'2025-08-31', notes:'Prefers weekend contact', payments:[{amount:500,due:'2025-03-01',paid:'2025-02-28'}] },
+      { id:4, name:'Sara Ali', phone:'+973 3812 5566', email:'sara.ali@email.com', buildingId:3, unit:'301', rent:280, leaseStart:'2025-01-01', leaseEnd:'2025-06-30', notes:'Short-term lease', payments:[{amount:280,due:'2025-04-01',paid:null}] },
+    ],
+    maintenance: [
+      { id:1, buildingId:1, unit:'103', issue:'A/C not cooling', date:'2025-03-10', cost:85, status:'Done', notes:'Replaced filters' },
+      { id:2, buildingId:2, unit:'Common area', issue:'Lobby light repair', date:'2025-03-18', cost:30, status:'Done', notes:'' },
+      { id:3, buildingId:3, unit:'302', issue:'Water leak in bathroom', date:'2025-03-22', cost:120, status:'In progress', notes:'Plumber scheduled' },
+    ]
+  };
+}
+
+function saveData() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ tenants, maintenance })); } catch(e) {}
+}
+
+let { tenants, maintenance } = loadData();
+let editingId = null;
+let currentBuildingFilter = 'all';
+
+function getBld(id) { return BUILDINGS.find(b=>b.id===id)||{}; }
+function getDaysLeft(d) { return Math.ceil((new Date(d)-new Date())/86400000); }
+function initials(name) { return name.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase(); }
+
+function navigate(page, el) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+page).classList.add('active');
+  if(el) el.classList.add('active');
+  document.getElementById('page-title').textContent = {dashboard:'Dashboard',buildings:'Buildings',tenants:'Tenants',payments:'Payment history',maintenance:'Maintenance log',alerts:'Alerts'}[page];
+  document.getElementById('add-btn').style.display = page==='tenants'?'block':'none';
+  if(page==='dashboard') renderDashboard();
+  if(page==='buildings') renderBuildings();
+  if(page==='tenants') renderTenants();
+  if(page==='payments') renderPayments();
+  if(page==='maintenance') renderMaintenance();
+  if(page==='alerts') renderAlerts();
+}
+
+function renderDashboard() {
+  const total = BUILDINGS.reduce((s,b)=>s+b.units,0);
+  const occ = tenants.length, vac = total-occ;
+  const rev = tenants.reduce((s,t)=>s+Number(t.rent),0);
+  document.getElementById('m-total').textContent = total;
+  document.getElementById('m-occ').textContent = occ;
+  document.getElementById('m-occ-pct').textContent = Math.round(occ/total*100)+'% occupied';
+  document.getElementById('m-vac').textContent = vac;
+  document.getElementById('m-rev').textContent = 'BD '+rev.toLocaleString();
+
+  const expiring = tenants.filter(t=>{ const d=getDaysLeft(t.leaseEnd); return d>=0&&d<=60; });
+  document.getElementById('dash-expiring').innerHTML = expiring.length ? expiring.map(t=>`<div class="alert-row"><div class="alert-icon" style="background:#FAEEDA;color:#854F0B;">${getDaysLeft(t.leaseEnd)}d</div><div><div style="font-size:13px;font-weight:500;">${t.name}</div><div style="font-size:12px;color:var(--text-secondary);">${getBld(t.buildingId).name} · Unit ${t.unit}</div></div></div>`).join('') : '<p style="font-size:13px;color:var(--text-secondary);padding:6px 0;">No leases expiring soon.</p>';
+
+  const overdue = tenants.filter(t=>t.payments&&t.payments.some(p=>!p.paid&&getDaysLeft(p.due)<0));
+  document.getElementById('dash-overdue').innerHTML = overdue.length ? overdue.map(t=>`<div class="alert-row"><div class="alert-icon" style="background:#FCEBEB;color:#A32D2D;">!</div><div><div style="font-size:13px;font-weight:500;">${t.name}</div><div style="font-size:12px;color:var(--text-secondary);">${getBld(t.buildingId).name} · BD ${t.rent}/mo</div></div></div>`).join('') : '<p style="font-size:13px;color:var(--text-secondary);padding:6px 0;">No overdue payments.</p>';
+
+  document.getElementById('dash-buildings').innerHTML = BUILDINGS.map(b=>{
+    const bt=tenants.filter(t=>t.buildingId===b.id), pct=Math.round(bt.length/b.units*100);
+    return `<div class="building-card"><div style="font-size:14px;font-weight:500;margin-bottom:2px;">${b.name}</div><div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">${b.address}</div><div class="occ-bar-wrap"><div class="occ-bar" style="width:${pct}%"></div></div><div style="font-size:12px;color:var(--text-secondary);">${bt.length}/${b.units} occupied · ${pct}%</div></div>`;
+  }).join('');
+}
+
+function renderBuildings() {
+  document.getElementById('buildings-grid').innerHTML = BUILDINGS.map(b=>{
+    const bt=tenants.filter(t=>t.buildingId===b.id), pct=Math.round(bt.length/b.units*100);
+    const maintActive=maintenance.filter(m=>m.buildingId===b.id&&m.status!=='Done').map(m=>m.unit);
+    const boxes=Array.from({length:b.units},(_,i)=>{
+      const num=String(i+1);
+      const tn=bt.find(t=>t.unit===num||t.unit===(String(b.id*100+i+1)));
+      const inM=maintActive.includes(num);
+      let cls=inM?'unit-maintenance':tn?'unit-occupied':'unit-vacant';
+      return `<div class="unit-box ${cls}" title="${tn?tn.name:'Vacant'}">${num}</div>`;
+    }).join('');
+    return `<div class="card"><div style="font-size:15px;font-weight:500;margin-bottom:2px;">${b.name}</div><div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">${b.address}</div><div class="occ-bar-wrap"><div class="occ-bar" style="width:${pct}%"></div></div><div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px;">${bt.length}/${b.units} occupied</div><div style="display:flex;gap:12px;font-size:11px;margin-bottom:8px;flex-wrap:wrap;"><span style="color:#185FA5;">&#9632; Occupied</span><span style="color:#3B6D11;">&#9632; Vacant</span><span style="color:#854F0B;">&#9632; Maintenance</span></div><div class="unit-grid">${boxes}</div></div>`;
+  }).join('');
+}
+
+function renderTenants() {
+  const q=(document.getElementById('tenant-search')?.value||'').toLowerCase();
+  const pills=document.getElementById('building-pills');
+  if(!pills.dataset.init) {
+    pills.innerHTML=`<div class="pill active" onclick="filterBuilding('all',this)">All buildings</div>`+BUILDINGS.map(b=>`<div class="pill" onclick="filterBuilding(${b.id},this)">${b.name}</div>`).join('');
+    pills.dataset.init='1';
+  }
+  const filtered=tenants.filter(t=>{
+    const b=getBld(t.buildingId);
+    return (!q||t.name.toLowerCase().includes(q)||t.unit.toLowerCase().includes(q)||(b.name||'').toLowerCase().includes(q))&&(currentBuildingFilter==='all'||t.buildingId===currentBuildingFilter);
+  });
+  document.getElementById('tenant-body').innerHTML=filtered.length?filtered.map(t=>{
+    const days=getDaysLeft(t.leaseEnd);
+    const badge=days<0?'<span class="badge badge-red">Expired</span>':days<=60?'<span class="badge badge-amber">Expiring soon</span>':'<span class="badge badge-green">Active</span>';
+    return `<tr onclick="openDetail(${t.id})" style="cursor:pointer;"><td><div class="tenant-name-cell"><div class="initials">${initials(t.name)}</div><div><div style="font-weight:500;">${t.name}</div><div style="font-size:11px;color:var(--text-secondary);">${t.phone}</div></div></div></td><td>${getBld(t.buildingId).name||'—'}</td><td>${t.unit}</td><td>${Number(t.rent).toLocaleString()}</td><td>${t.leaseEnd}</td><td>${badge}</td><td><button class="btn" style="font-size:12px;padding:4px 10px;" onclick="event.stopPropagation();openEdit(${t.id})">Edit</button></td></tr>`;
+  }).join(''):'<tr><td colspan="7" class="empty">No tenants found.</td></tr>';
+}
+
+function filterBuilding(id,el) {
+  currentBuildingFilter=id;
+  document.querySelectorAll('.pill').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  renderTenants();
+}
+
+function renderPayments() {
+  const rows=[];
+  tenants.forEach(t=>(t.payments||[]).forEach(p=>{
+    const overdue=!p.paid&&getDaysLeft(p.due)<0;
+    const status=p.paid?'<span class="badge badge-green">Paid</span>':overdue?'<span class="badge badge-red">Overdue</span>':'<span class="badge badge-amber">Pending</span>';
+    const action=!p.paid?`<button class="btn" style="font-size:12px;padding:4px 10px;" onclick="markPaid(${t.id},'${p.due}')">Mark paid</button>`:'';
+    rows.push(`<tr><td>${t.name}</td><td>${getBld(t.buildingId).name} / ${t.unit}</td><td>${Number(p.amount).toLocaleString()}</td><td>${p.due}</td><td>${p.paid||'—'}</td><td>${status}</td><td>${action}</td></tr>`);
+  }));
+  document.getElementById('payment-body').innerHTML=rows.join('')||'<tr><td colspan="7" class="empty">No payment records.</td></tr>';
+}
+
+function markPaid(tid,due) {
+  const t=tenants.find(t=>t.id===tid), p=t&&t.payments.find(p=>p.due===due);
+  if(p){ p.paid=new Date().toISOString().split('T')[0]; saveData(); renderPayments(); }
+}
+
+function renderMaintenance() {
+  document.getElementById('maint-body').innerHTML=maintenance.map(m=>{
+    const s=m.status==='Done'?'<span class="badge badge-green">Done</span>':m.status==='In progress'?'<span class="badge badge-blue">In progress</span>':'<span class="badge badge-amber">Pending</span>';
+    return `<tr><td>${getBld(m.buildingId).name} / ${m.unit}</td><td>${m.issue}</td><td>${m.date}</td><td>${Number(m.cost).toLocaleString()}</td><td>${s}</td><td style="max-width:160px;font-size:12px;color:var(--text-secondary);">${m.notes||'—'}</td></tr>`;
+  }).join('')||'<tr><td colspan="6" class="empty">No maintenance records.</td></tr>';
+}
+
+function renderAlerts() {
+  const expiring=tenants.filter(t=>{ const d=getDaysLeft(t.leaseEnd); return d>=0&&d<=60; });
+  const expired=tenants.filter(t=>getDaysLeft(t.leaseEnd)<0);
+  document.getElementById('alert-leases').innerHTML=[...expired.map(t=>`<div class="alert-row"><div class="alert-icon" style="background:#FCEBEB;color:#A32D2D;">!</div><div><div style="font-size:13px;font-weight:500;">Expired: ${t.name}</div><div style="font-size:12px;color:var(--text-secondary);">${getBld(t.buildingId).name} · Unit ${t.unit} · Ended ${t.leaseEnd}</div></div></div>`), ...expiring.map(t=>`<div class="alert-row"><div class="alert-icon" style="background:#FAEEDA;color:#854F0B;">${getDaysLeft(t.leaseEnd)}d</div><div><div style="font-size:13px;font-weight:500;">${t.name}</div><div style="font-size:12px;color:var(--text-secondary);">${getBld(t.buildingId).name} · Unit ${t.unit} · Expires ${t.leaseEnd}</div></div></div>`)].join('')||'<p style="font-size:13px;color:var(--text-secondary);">No lease alerts.</p>';
+
+  const overdue=[];
+  tenants.forEach(t=>(t.payments||[]).forEach(p=>{ if(!p.paid&&getDaysLeft(p.due)<0) overdue.push({t,p}); }));
+  document.getElementById('alert-payments').innerHTML=overdue.map(({t,p})=>`<div class="alert-row"><div class="alert-icon" style="background:#FCEBEB;color:#A32D2D;">!</div><div><div style="font-size:13px;font-weight:500;">${t.name} — BD ${p.amount} overdue</div><div style="font-size:12px;color:var(--text-secondary);">${getBld(t.buildingId).name} · Unit ${t.unit} · Due ${p.due}</div></div></div>`).join('')||'<p style="font-size:13px;color:var(--text-secondary);">No payment alerts.</p>';
+}
+
+function populateBuildingSelect(id) {
+  document.getElementById(id).innerHTML='<option value="">Select building</option>'+BUILDINGS.map(b=>`<option value="${b.id}">${b.name}</option>`).join('');
+}
+
+function openAdd() {
+  editingId=null;
+  document.getElementById('modal-title').textContent='Add tenant';
+  ['name','phone','email','unit','rent','start','end','notes'].forEach(f=>document.getElementById('f-'+f).value='');
+  populateBuildingSelect('f-building');
+  document.getElementById('tenant-modal').classList.add('open');
+}
+
+function openEdit(id) {
+  editingId=id;
+  const t=tenants.find(t=>t.id===id);
+  document.getElementById('modal-title').textContent='Edit tenant';
+  document.getElementById('f-name').value=t.name;
+  document.getElementById('f-phone').value=t.phone;
+  document.getElementById('f-email').value=t.email;
+  document.getElementById('f-unit').value=t.unit;
+  document.getElementById('f-rent').value=t.rent;
+  document.getElementById('f-start').value=t.leaseStart;
+  document.getElementById('f-end').value=t.leaseEnd;
+  document.getElementById('f-notes').value=t.notes||'';
+  populateBuildingSelect('f-building');
+  document.getElementById('f-building').value=t.buildingId;
+  document.getElementById('tenant-modal').classList.add('open');
+}
+
+function openDetail(id) {
+  const t=tenants.find(t=>t.id===id);
+  const days=getDaysLeft(t.leaseEnd);
+  const badge=days<0?'<span class="badge badge-red">Expired</span>':days<=60?'<span class="badge badge-amber">Expiring soon</span>':'<span class="badge badge-green">Active</span>';
+  const ph=(t.payments||[]).map(p=>`<div class="history-row"><span>${p.due}</span><span>BD ${p.amount}</span><span>${p.paid?'<span class="badge badge-green">Paid '+p.paid+'</span>':'<span class="badge badge-amber">Pending</span>'}</span></div>`).join('');
+  document.getElementById('detail-content').innerHTML=`
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
+      <div class="initials" style="width:44px;height:44px;font-size:14px;">${initials(t.name)}</div>
+      <div><div style="font-size:15px;font-weight:500;">${t.name}</div><div style="font-size:12px;color:var(--text-secondary);">${getBld(t.buildingId).name} · Unit ${t.unit}</div></div>
+      <div style="margin-left:auto;">${badge}</div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">
+      <div class="metric"><div class="metric-label">Phone</div><div style="font-size:14px;font-weight:500;">${t.phone}</div></div>
+      <div class="metric"><div class="metric-label">Email</div><div style="font-size:13px;font-weight:500;word-break:break-all;">${t.email}</div></div>
+      <div class="metric"><div class="metric-label">Monthly rent</div><div style="font-size:14px;font-weight:500;">BD ${Number(t.rent).toLocaleString()}</div></div>
+      <div class="metric"><div class="metric-label">Lease period</div><div style="font-size:13px;font-weight:500;">${t.leaseStart} → ${t.leaseEnd}</div></div>
+    </div>
+    ${t.notes?`<div class="note-item">${t.notes}</div>`:''}
+    <div style="font-size:13px;font-weight:500;margin:12px 0 8px;">Payment history</div>
+    ${ph||'<div style="font-size:13px;color:var(--text-secondary);">No records.</div>'}`;
+  document.getElementById('detail-edit-btn').onclick=()=>{ closeModal('detail-modal'); openEdit(id); };
+  document.getElementById('detail-delete-btn').onclick=()=>{ if(confirm('Delete this tenant?')){ tenants=tenants.filter(t=>t.id!==id); saveData(); closeModal('detail-modal'); renderTenants(); renderDashboard(); } };
+  document.getElementById('detail-modal').classList.add('open');
+}
+
+function saveTenant() {
+  const name=document.getElementById('f-name').value.trim(), bId=parseInt(document.getElementById('f-building').value), unit=document.getElementById('f-unit').value.trim();
+  if(!name||!bId||!unit){ alert('Please fill name, building, and unit.'); return; }
+  const data={ name, phone:document.getElementById('f-phone').value, email:document.getElementById('f-email').value, buildingId:bId, unit, rent:Number(document.getElementById('f-rent').value)||0, leaseStart:document.getElementById('f-start').value, leaseEnd:document.getElementById('f-end').value, notes:document.getElementById('f-notes').value };
+  if(editingId){ const idx=tenants.findIndex(t=>t.id===editingId); tenants[idx]={...tenants[idx],...data}; }
+  else { data.id=Date.now(); data.payments=[]; tenants.push(data); }
+  saveData(); closeModal('tenant-modal'); renderTenants(); renderDashboard();
+}
+
+function openMaintModal() {
+  populateBuildingSelect('m-building');
+  document.getElementById('m-date').value=new Date().toISOString().split('T')[0];
+  ['m-unit','m-issue','m-cost','m-notes'].forEach(f=>document.getElementById(f).value='');
+  document.getElementById('m-status').value='Pending';
+  document.getElementById('maint-modal').classList.add('open');
+}
+
+function saveMaint() {
+  const bId=parseInt(document.getElementById('m-building').value), issue=document.getElementById('m-issue').value.trim();
+  if(!bId||!issue){ alert('Please fill building and issue.'); return; }
+  maintenance.push({ id:Date.now(), buildingId:bId, unit:document.getElementById('m-unit').value, issue, date:document.getElementById('m-date').value, cost:Number(document.getElementById('m-cost').value)||0, status:document.getElementById('m-status').value, notes:document.getElementById('m-notes').value });
+  saveData(); closeModal('maint-modal'); renderMaintenance();
+}
+
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+
+function exportCSV() {
+  const rows=[['Name','Phone','Email','Building','Unit','Rent (BD)','Lease Start','Lease End','Notes']];
+  tenants.forEach(t=>rows.push([t.name,t.phone,t.email,getBld(t.buildingId).name,t.unit,t.rent,t.leaseStart,t.leaseEnd,(t.notes||'').replace(/,/g,' ')]));
+  const a=document.createElement('a');
+  a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(rows.map(r=>r.join(',')).join('\n'));
+  a.download='tenants_export.csv'; a.click();
+}
+
+document.querySelectorAll('.modal-bg').forEach(m=>m.addEventListener('click',function(e){ if(e.target===this) this.classList.remove('open'); }));
+
+renderDashboard();
+</script>
+</body>
+</html>
